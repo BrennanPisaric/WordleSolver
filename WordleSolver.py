@@ -157,8 +157,6 @@ def solve_with_tree(root_node, secret_word):
         print(f"Unsuccessful, the word was {secret_word}.")
         return 0, 7
 
-accuracy = []
-efficiency = []
 curr_test = 0
 
 print("Building the strategy tree starting with 'trace'...")
@@ -190,8 +188,24 @@ for secret in answer_words:
             break
     efficiency.append(turns)
 
+capped_efficiency = [min(t, 7) for t in efficiency]
+
+counts = Counter(capped_efficiency)
+
+labels = ['1', '2', '3', '4', '5', '6', 'Fail']
+values = [counts.get(i, 0) for i in range(1, 8)]
+
 print(f"Average Turns: {sum(efficiency)/len(efficiency):.2f}")
-counts = Counter(efficiency)
-plt.bar(counts.keys(), counts.values())
-plt.title("Turns to Solve")
+
+plt.figure(figsize=(8, 5))
+bars = plt.bar(labels, values, color=['#6aaa64']*6 + ['#c9b458']) # Green for wins, Yellow for 7+
+
+plt.title("Wordle Solver Performance (Hard Mode)", fontsize=14)
+plt.xlabel("Number of Turns", fontsize=12)
+plt.ylabel("Number of Games", fontsize=12)
+
+for bar in bars:
+    yval = bar.get_height()
+    plt.text(bar.get_x() + bar.get_width()/2, yval + 1, yval, ha='center', va='bottom')
+
 plt.show()
