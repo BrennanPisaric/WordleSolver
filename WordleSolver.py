@@ -88,6 +88,11 @@ def find_best_word(curr_words_list, depth):
                 min_max_bucket = max_count
                 best_guess = word
 
+    if len(curr_words_list) > 3 and len(curr_words_list) < 10:
+        diff_letters = "".join(["".join(set(w)) for w in curr_words_list])
+
+        return max(curr_words_list, key=lambda w: len(set(w) & set(diff_letters)))
+
     return best_guess
 
 class Node:
