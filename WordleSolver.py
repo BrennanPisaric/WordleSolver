@@ -27,7 +27,7 @@ def get_pattern(guess, secret):
             result[i] = 1
             secret_list[secret_list.index(guess_list[i])] = None
 
-    return result
+    return tuple(result)
 
 def is_consistent(candidate, last_guess, pattern):
     return get_pattern(last_guess, candidate) == pattern
@@ -107,21 +107,19 @@ def build_tree(curr_words_list, answer_words_list, depth=0, max_depth=5):
 
     best_guess = find_best_word(curr_words_list, depth)
 
-    node = Node(best_guess, curr_words_list, depth)
+    node = Node(best_guess,curr_words_list, depth)
 
     buckets = {}
 
     for word in curr_words_list:
-        pattern = tuple(get_pattern(best_guess, word))
-        if pattern not in buckets:
-            buckets[pattern] = []
-        buckets[pattern].append(word)
+        if word == best_guess: continue
 
-    for pattern, sub_word_list in buckets.items():
-        if pattern == (2, 2, 2, 2, 2):
-            continue
+        pattern = get_pattern(best_guess, word)
 
-        node.children[pattern] = build_tree(sub_word_list, answer_words_list, depth+1)
+        buckets.setdefault(pattern, []).append(word)
+
+    for pattern, sub_list in buckets.items():
+        node.children[pattern] = build_tree(sub_list, depth+1)
 
     return node
 
@@ -155,47 +153,37 @@ accuracy = []
 efficiency = []
 curr_test = 0
 
-for i in range(len(answer_words)):
-    curr_test += 1
-    num_tests = len(answer_words)
+print("Building the strategy tree starting with 'trace'...")
+initial_guess = "trace"
+root = Node(initial_guess, "trace",0)
 
-    print(f"Testing {curr_test} / {num_tests}")
+first_level_buckets = {}
+for word in all_words_start:
+    if word == initial_guess: continue
+    pattern = get_pattern(initial_guess, word)
+    first_level_buckets.setdefault(pattern, []).append(word)
 
-    all_words = all_words_start.copy()
-    first_guess = "trace"
-    pattern = get_pattern(first_guess, answer_words[i])
-    all_words = reduce_valid_guesses(all_words, first_guess, pattern)
-    root = build_tree(all_words, answer_words, 1)
+for pattern, words in first_level_buckets.items():
+    root.children[pattern] = build_tree(words,answer_words, depth=1)
 
-    if first_guess == answer_words[i]:
-        accuracy.append(1)
-        efficiency.append(1)
-        print(f"Solved! The word was {i} in 1 turns.")
+print(f"Testing {len(answer_words)} words...")
+efficiency = []
 
-    print(f"Turn 1: Guessing {first_guess}")
-
-    correct, turns = solve_with_tree(root, answer_words[i])
-    accuracy.append(correct)
+for secret in answer_words:
+    curr = root
+    turns = 1
+    while curr.guess != secret:
+        pattern = get_pattern(curr.guess, secret)
+        if pattern in curr.children:
+            curr = curr.children[pattern]
+            turns += 1
+        else:
+            turns = 7 # Failed to find
+            break
     efficiency.append(turns)
 
-total_accuracy = sum(accuracy) / len(accuracy)
-total_efficiency = sum(efficiency) / len(efficiency)
-
-print(f"Accuracy: {total_accuracy}")
-print(f"Efficiency: {total_efficiency}")
-
+print(f"Average Turns: {sum(efficiency)/len(efficiency):.2f}")
 counts = Counter(efficiency)
-for turn in range(1,8):
-    amount = counts.get(turn,0)
-    print(f"Solved in {turn}: {amount}")
-
-turns = list(range(1,8))
-amounts = [counts.get(turn,0) for turn in turns]
-
-plt.bar(turns, amounts, alpha=0.8)
-plt.title('Wordle Solver: Distribution of Turns', fontsize=14)
-plt.xlabel('Number of Turns', fontsize=12)
-plt.ylabel('Frequency (Number of Games)', fontsize=12)
-plt.xticks(turns)
-plt.grid(axis='y', linestyle='--', alpha=0.6)
+plt.bar(counts.keys(), counts.values())
+plt.title("Turns to Solve")
 plt.show()
