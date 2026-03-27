@@ -46,6 +46,9 @@ def calculate_entropy(guess, curr_words_list):
         p = pattern / total
         entropy += p * math.log2(1/p)
 
+    if guess in answer_list:
+        return entropy+0.1
+
     return entropy
 
 def calculate_information_gain(guess, curr_words_list):
