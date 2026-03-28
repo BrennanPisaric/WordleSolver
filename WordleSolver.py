@@ -37,7 +37,6 @@ def reduce_valid_guesses(valid_words_list, last_guess, pattern):
 
 def calculate_entropy(guess, curr_words_list):
     patterns = [tuple(get_pattern(guess, word)) for word in curr_words_list]
-
     counts = Counter(patterns)
     total = len(curr_words_list)
 
@@ -46,8 +45,9 @@ def calculate_entropy(guess, curr_words_list):
         p = pattern / total
         entropy += p * math.log2(1/p)
 
-    if guess in answer_list:
-        return entropy+0.1
+    if guess in curr_words_list:
+        bonus = 1.0 / math.log2(len(curr_words_list) + 1)
+        return entropy + bonus
 
     return entropy
 
@@ -59,41 +59,67 @@ def calculate_information_gain(guess, curr_words_list):
     return entropy_before - entropy_after
 
 def find_best_word(curr_words_list, depth):
-    if len(curr_words_list) > 12:
-        best_guess = None
-        max_gain = -1
+     # --- PHASE 1: EXPLORATION (More than 12 words left) ---
+        if len(curr_words_list) > 12:
+            best_guess = None
+            max_gain = -1
 
-        for word in curr_words_list:
-            gain = calculate_information_gain(word, curr_words_list)
+            for word in curr_words_list:
+                gain = calculate_information_gain(word, curr_words_list)
 
-            if depth <=4:
-                unique_letters = len(set(word))
-                score = gain * ((unique_letters / 5)**2)
-            else:
-                score=gain
+                # FIX 1: Only penalize double letters on the VERY first turn.
+                # Changing depth < 3 to depth < 1 lets it guess "MOMMY" or "SASSY" earlier.
+                if depth < 2:
+                    unique_letters = len(set(word))
+                    score = gain * (unique_letters / 5)
+                else:
+                    score = gain
 
-            if score > max_gain:
-                max_gain = score
-                best_guess = word
+                # FIX 2: The Entropy Tie-Breaker
+                # If a word is a clear mathematical winner, take it.
+                if score > max_gain + 0.05:
+                    max_gain = score
+                    best_guess = word
+                # If the score is a near-tie (within 0.05 bits), use "human logic"
+                elif abs(score - max_gain) <= 0.05:
+                    # If the new word is a common answer and the current best isn't, swap them!
+                    if word in answer_words and best_guess not in answer_words:
+                        max_gain = score
+                        best_guess = word
 
-    else:
-        best_guess = None
-        min_max_bucket = float('inf')
+        # --- PHASE 2: NARROWING DOWN (4 to 12 words left) ---
+        else:
+            min_max_bucket = float('inf')
+            best_candidates = []
 
-        for word in curr_words_list:
-            counts = Counter([tuple(get_pattern(word, w)) for w in curr_words_list])
-            max_count = max(counts.values())
+            for word in curr_words_list:
+                counts = Counter([tuple(get_pattern(word, w)) for w in curr_words_list])
+                max_count = max(counts.values())
 
-            if max_count < min_max_bucket:
-                min_max_bucket = max_count
-                best_guess = word
+                if max_count < min_max_bucket:
+                    min_max_bucket = max_count
+                    best_candidates = [word]  # Reset list with the new best
+                elif max_count == min_max_bucket:
+                    best_candidates.append(word)  # Add to the tie
 
-    if len(curr_words_list) > 3 and len(curr_words_list) < 10:
-        diff_letters = "".join(["".join(set(w)) for w in curr_words_list])
+            # FIX 3: The Minimax Tie-Breaker
+            # Out of all the words that have the safest "worst-case scenario,"
+            # pick the one that is actually a common Wordle answer.
+            best_guess = best_candidates[0]
+            for candidate in best_candidates:
+                if candidate in answer_words:
+                    best_guess = candidate
+                    break
 
-        return max(curr_words_list, key=lambda w: len(set(w) & set(diff_letters)))
+        # --- PHASE 3: THE ENDGAME (3 or fewer words left) ---
+        if len(curr_words_list) <= 3:
+            # Stop doing math. Just pick a valid answer to win the game.
+            for w in curr_words_list:
+                if w in answer_words:
+                    return w
+            return curr_words_list[0]
 
-    return best_guess
+        return best_guess
 
 class Node:
     def __init__(self, guess, words, depth):
@@ -157,55 +183,72 @@ def solve_with_tree(root_node, secret_word):
         print(f"Unsuccessful, the word was {secret_word}.")
         return 0, 7
 
-curr_test = 0
+def test_module(initial_guess, words, answers):
+    print("Building the strategy tree starting with 'trace'...")
+    root = Node(initial_guess, words,0)
 
-print("Building the strategy tree starting with 'trace'...")
-initial_guess = "trace"
-root = Node(initial_guess, "trace",0)
+    first_level_buckets = {}
+    for word in words:
+        if word == initial_guess: continue
+        pattern = get_pattern(initial_guess, word)
+        first_level_buckets.setdefault(pattern, []).append(word)
 
-first_level_buckets = {}
-for word in all_words_start:
-    if word == initial_guess: continue
-    pattern = get_pattern(initial_guess, word)
-    first_level_buckets.setdefault(pattern, []).append(word)
+    for pattern, words in first_level_buckets.items():
+        root.children[pattern] = build_tree(words,answers, depth=1)
 
-for pattern, words in first_level_buckets.items():
-    root.children[pattern] = build_tree(words,answer_words, depth=1)
+    print(f"Testing {len(answers)} words...")
+    efficiency = []
+    failed_words = []
 
-print(f"Testing {len(answer_words)} words...")
-efficiency = []
+    for secret in answers:
+        curr = root
+        turns = 1
+        while turns <= 6:  # Explicitly check turn count
+            print(curr.guess)
+            if curr.guess == secret:
+                break
 
-for secret in answer_words:
-    curr = root
-    turns = 1
-    while curr.guess != secret:
-        pattern = get_pattern(curr.guess, secret)
-        if pattern in curr.children:
-            curr = curr.children[pattern]
-            turns += 1
-        else:
-            turns = 7 # Failed to find
-            break
-    efficiency.append(turns)
+            pattern = get_pattern(curr.guess, secret)
+            if pattern in curr.children:
+                curr = curr.children[pattern]
+                turns += 1
+            else:
+                turns = 7
+                break
 
-capped_efficiency = [min(t, 7) for t in efficiency]
+        if turns > 6 or curr.guess != secret:
+            turns = 7
+            failed_words.append(secret)
 
-counts = Counter(capped_efficiency)
+        efficiency.append(turns)
+        print(f"Answer was {secret} in {turns} turns.")
 
-labels = ['1', '2', '3', '4', '5', '6', 'Fail']
-values = [counts.get(i, 0) for i in range(1, 8)]
+    capped_efficiency = [min(t, 7) for t in efficiency]
 
-print(f"Average Turns: {sum(efficiency)/len(efficiency):.2f}")
+    counts = Counter(capped_efficiency)
 
-plt.figure(figsize=(8, 5))
-bars = plt.bar(labels, values, color=['#6aaa64']*6 + ['#c9b458']) # Green for wins, Yellow for 7+
+    labels = ['1', '2', '3', '4', '5', '6', 'Fail']
+    values = [counts.get(i, 0) for i in range(1, 8)]
 
-plt.title("Wordle Solver Performance (Hard Mode)", fontsize=14)
-plt.xlabel("Number of Turns", fontsize=12)
-plt.ylabel("Number of Games", fontsize=12)
+    print(f"Average Turns: {sum(efficiency)/len(efficiency):.2f}")
 
-for bar in bars:
-    yval = bar.get_height()
-    plt.text(bar.get_x() + bar.get_width()/2, yval + 1, yval, ha='center', va='bottom')
+    plt.figure(figsize=(8, 5))
+    bars = plt.bar(labels, values, color=['#6aaa64']*6 + ['#c9b458']) # Green for wins, Yellow for 7+
 
-plt.show()
+    plt.title("Wordle Solver Performance (Hard Mode)", fontsize=14)
+    plt.xlabel("Number of Turns", fontsize=12)
+    plt.ylabel("Number of Games", fontsize=12)
+
+    for bar in bars:
+        yval = bar.get_height()
+        plt.text(bar.get_x() + bar.get_width()/2, yval + 1, yval, ha='center', va='bottom')
+
+    plt.show()
+
+    return failed_words
+
+failed_words = test_module("salet", all_words_start, answer_words)
+
+print(len(failed_words))
+for word in failed_words:
+    print(word)
