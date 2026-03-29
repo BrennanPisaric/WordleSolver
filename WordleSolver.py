@@ -132,7 +132,7 @@ class Node:
     def __repr__(self):
         return f"Node(Guess: {self.guess}, Number of Possibilities: {len(self.word_list)}, Depth: {self.depth})"
 
-def build_tree(curr_words_list, answer_words_list, depth=0, max_depth=5):
+def build_tree(curr_words_list, depth=0, max_depth=5):
     if len(curr_words_list) == 1:
         return Node(curr_words_list[0], curr_words_list, depth)
 
