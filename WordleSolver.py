@@ -153,7 +153,7 @@ def build_tree(curr_words_list, answer_words_list, depth=0, max_depth=5):
         buckets.setdefault(pattern, []).append(word)
 
     for pattern, sub_list in buckets.items():
-        node.children[pattern] = build_tree(sub_list, depth+1)
+        node.children[pattern] = build_tree(sub_list, depth=depth+1, max_depth=max_depth)
 
     return node
 
