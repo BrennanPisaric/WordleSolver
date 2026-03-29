@@ -65,7 +65,7 @@ def find_best_word(curr_words_list, depth):
             max_gain = -1
 
             for word in curr_words_list:
-                gain = calculate_information_gain(word, curr_words_list)
+                gain = calculate_entropy(word, curr_words_list)
 
                 # FIX 1: Only penalize double letters on the VERY first turn.
                 # Changing depth < 3 to depth < 1 lets it guess "MOMMY" or "SASSY" earlier.
