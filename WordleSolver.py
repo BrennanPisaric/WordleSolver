@@ -186,7 +186,7 @@ def test_module(initial_guess, words, answers):
         first_level_buckets.setdefault(pattern, []).append(word)
 
     for pattern, words in first_level_buckets.items():
-        root.children[pattern] = build_tree(words,answers, depth=1)
+        root.children[pattern] = build_tree(words, depth=1)
 
     print(f"Testing {len(answers)} words...")
     efficiency = []
