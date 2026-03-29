@@ -50,14 +50,6 @@ def calculate_entropy(guess, curr_words_list):
         return entropy + bonus
 
     return entropy
-
-def calculate_information_gain(guess, curr_words_list):
-    entropy_before = math.log2(len(curr_words_list))
-
-    entropy_after = calculate_entropy(guess, curr_words_list)
-
-    return entropy_before - entropy_after
-
 def find_best_word(curr_words_list, depth):
      # --- PHASE 1: EXPLORATION (More than 12 words left) ---
         if len(curr_words_list) > 12:
