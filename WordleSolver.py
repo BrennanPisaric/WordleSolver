@@ -226,7 +226,7 @@ def test_module(initial_guess, words, answers):
 
     print(f"Average Turns: {sum(efficiency)/len(efficiency):.2f}")
 
-    print(f"Accuracy: {accuracy/len(answers):.2f}")
+    print(f"Accuracy: {accuracy/len(answers):.4f}")
 
     plt.figure(figsize=(8, 5))
     bars = plt.bar(labels, values, color=['#6aaa64']*6 + ['#c9b458']) # Green for wins, Yellow for 7+
