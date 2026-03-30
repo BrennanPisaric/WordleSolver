@@ -190,6 +190,7 @@ def test_module(initial_guess, words, answers):
 
     print(f"Testing {len(answers)} words...")
     efficiency = []
+    accuracy = 0
     failed_words = []
 
     for secret in answers:
@@ -198,6 +199,7 @@ def test_module(initial_guess, words, answers):
         while turns <= 6:  # Explicitly check turn count
             print(curr.guess)
             if curr.guess == secret:
+                accuracy += 1
                 break
 
             pattern = get_pattern(curr.guess, secret)
@@ -223,6 +225,8 @@ def test_module(initial_guess, words, answers):
     values = [counts.get(i, 0) for i in range(1, 8)]
 
     print(f"Average Turns: {sum(efficiency)/len(efficiency):.2f}")
+
+    print(f"Accuracy: {accuracy/len(answers):.2f}")
 
     plt.figure(figsize=(8, 5))
     bars = plt.bar(labels, values, color=['#6aaa64']*6 + ['#c9b458']) # Green for wins, Yellow for 7+
