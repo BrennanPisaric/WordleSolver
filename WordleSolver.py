@@ -176,7 +176,7 @@ def solve_with_tree(root_node, secret_word):
         return 0, 7
 
 def test_module(initial_guess, words, answers):
-    print("Building the strategy tree starting with 'trace'...")
+    print("Building the strategy tree starting with 'salet'...")
     root = Node(initial_guess, words,0)
 
     first_level_buckets = {}
