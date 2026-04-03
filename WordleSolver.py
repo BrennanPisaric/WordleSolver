@@ -243,7 +243,7 @@ def test_module(initial_guess, words, answers):
 
     return failed_words, root
 
-failed_words = test_module("salet", all_words_start, answer_words)
+failed_words, root = test_module("salet", all_words_start, answer_words)
 
 print(len(failed_words))
 for word in failed_words:
