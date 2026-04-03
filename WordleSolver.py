@@ -1,4 +1,6 @@
 import math
+import subprocess
+import os
 import pandas as pd
 import matplotlib.pyplot as plt
 from collections import Counter
@@ -297,6 +299,18 @@ def update_word_list(target_word, file_path):
         with open(file_path, 'a') as file:
             file.write('\n'+target_word.upper())
         print(f'{target_word.lower()} has been added to {file_path}')
+
+        try:
+            subprocess.run(["git", "add", file_path], check=True)
+
+            commit_message = f"Auto-Update: Added {target_word.upper()} to {file_path}"
+            subprocess.run(["git", "commit", "-m", commit_message], check=True)
+
+            print("Changes committed to Git successfully.")
+
+        except subprocess.CalledProcessError as e:
+            print(f"Git error: {e}")
+
     else:
         print(f'{target_word.lower()} was already in {file_path}')
 
