@@ -241,7 +241,7 @@ def test_module(initial_guess, words, answers):
 
     plt.show()
 
-    return failed_words
+    return failed_words, root
 
 failed_words = test_module("salet", all_words_start, answer_words)
 
