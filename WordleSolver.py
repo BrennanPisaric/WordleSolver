@@ -248,3 +248,52 @@ failed_words, root = test_module("salet", all_words_start, answer_words)
 print(len(failed_words))
 for word in failed_words:
     print(word)
+
+def test_with_unknown_words(root_node):
+    answer = None
+
+    def get_guess():
+        print("Enter the result of your guess (0 for gray, 1 for yellow, 2 for green):")
+        pattern = []
+        for i in range(5):
+            pattern.append(int(input()))
+        return tuple(pattern)
+
+    curr = root_node
+    turns = 1
+    while turns <= 6:  # Explicitly check turn count
+        print(f"Make this guess: {curr.guess}")
+
+        pattern = get_guess()
+
+        if pattern == (2,2,2,2,2):
+            print("Game Over!")
+            answer = curr.guess
+            print(answer)
+            break
+
+        if pattern in curr.children:
+            curr = curr.children[pattern]
+            turns += 1
+        else:
+            print("Something went wrong! Pattern not in tree.")
+            break
+
+    return answer
+
+def update_word_list(target_word, file_path):
+    try:
+        with open(file_path, 'r') as file:
+            words = {line.strip().lower() for line in file}
+    except FileNotFoundError:
+        words = set()
+
+    if target_word.lower() not in words:
+        with open(file_path, 'a') as file:
+            file.write('\n'+target_word.upper())
+        print(f'{target_word.lower()} has been added to {file_path}')
+    else:
+        print(f'{target_word.lower()} was already in {file_path}')
+
+answer = test_with_unknown_words(root)
+update_word_list(answer, '/Users/brennan/PycharmProjects/Wordle/past-answers.txt')
