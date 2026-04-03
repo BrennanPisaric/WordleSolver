@@ -253,10 +253,15 @@ def test_with_unknown_words(root_node):
     answer = None
 
     def get_guess():
-        print("Enter the result of your guess (0 for gray, 1 for yellow, 2 for green):")
         pattern = []
+
+        print("Enter the result of your guess (0 for gray, 1 for yellow, 2 for green):")
+        print("Answer should be of the form 00000 for example.")
+
+        inp = input()
+
         for i in range(5):
-            pattern.append(int(input()))
+            pattern.append(int(inp[i]))
         return tuple(pattern)
 
     curr = root_node
