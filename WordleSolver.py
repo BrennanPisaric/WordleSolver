@@ -1,8 +1,13 @@
 import math
 import subprocess
+import sys
+import os
+import pickle
 import pandas as pd
 import matplotlib.pyplot as plt
 from collections import Counter
+
+Tree_File = 'wordle_tree.pkl'
 
 word_list = pd.read_csv('valid-wordle-words.txt', header=None)
 all_words_start = word_list[0].str.strip().str.lower().tolist()
@@ -150,6 +155,17 @@ def build_tree(curr_words_list, depth=0, max_depth=5):
 
     return node
 
+def save_tree(root_node, filename=Tree_File):
+    print(f"Saving tree to {filename}...")
+    with open(filename, 'wb') as f:
+        pickle.dump(root_node, f)
+
+def load_tree(filename=Tree_File):
+    if os.path.exists(filename):
+        print(f"Loading tree from {filename}...")
+        with open(filename, 'rb') as f:
+            return pickle.load(f)
+    return None
 
 def solve_with_tree(root_node, secret_word):
     current_node = root_node
@@ -244,12 +260,6 @@ def test_module(initial_guess, words, answers):
 
     return failed_words, root
 
-failed_words, root = test_module("salet", all_words_start, answer_words)
-
-print(len(failed_words))
-for word in failed_words:
-    print(word)
-
 def test_with_unknown_words(root_node):
     answer = None
 
@@ -313,5 +323,30 @@ def update_word_list(target_word, file_path):
     else:
         print(f'{target_word.lower()} was already in {file_path}')
 
-answer = test_with_unknown_words(root)
-update_word_list(answer, '/Users/brennan/PycharmProjects/Wordle/past-answers.txt')
+if __name__ == '__main__':
+    root = load_tree()
+
+    if root is None:
+        failed_words, root = test_module("salet", all_words_start, answer_words)
+        save_tree(root)
+
+    print("\n--- Wordle Solver ---")
+    print("1. Play Live Game")
+    print("2. Run Full Test/Benchmark")
+    print("3. Exit")
+
+    choice = input("Select an option: ")
+
+    if choice == '1':
+        answer = test_with_unknown_words(root)
+        if answer:
+            update_word_list(answer, 'past-answers.txt')
+    elif choice == '2':
+        # If you want to re-run the benchmark visualization
+        failed_words, root = test_module("salet", all_words_start, answer_words)
+
+        print(len(failed_words))
+        for word in failed_words:
+            print(word)
+    else:
+        sys.exit()
