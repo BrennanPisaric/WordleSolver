@@ -315,7 +315,9 @@ def update_word_list(target_word, file_path):
             commit_message = f"Auto-Update: Added {target_word.upper()} to {file_path}"
             subprocess.run(["git", "commit", "-m", commit_message], check=True)
 
-            print("Changes committed to Git successfully.")
+            subprocess.run(["git", "push", "origin", "main"], check=True)
+
+            print("Changes committed and pushed to GitHub successfully.")
 
         except subprocess.CalledProcessError as e:
             print(f"Git error: {e}")
