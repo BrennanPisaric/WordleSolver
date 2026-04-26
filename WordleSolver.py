@@ -51,10 +51,6 @@ def calculate_entropy(guess, curr_words_list):
         p = pattern / total
         entropy += p * math.log2(1/p)
 
-    if guess in curr_words_list:
-        bonus = 1.0 / math.log2(len(curr_words_list) + 1)
-        return entropy + bonus
-
     return entropy
 def find_best_word(curr_words_list, depth):
      # --- PHASE 1: EXPLORATION (More than 12 words left) ---
