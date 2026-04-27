@@ -191,24 +191,36 @@ def load_tree(filename=Tree_File):
 
 
 def solve_with_tree(root_node, secret_word):
+    """
+    Simulates a game of Wordle using a pre-built decision tree.
+    Instead of calculating entropy on the fly, it follows the 'branches'
+    of the tree based on the feedback received.
+    """
 
+    # Start at the top of the tree
     current_node = root_node
+
+    # We start tracking at Turn 2 because the 'root_node' already contains the first guess
     turns = 2
 
+    # Loop until the computer's current guess matches the hidden secret word
     while current_node.guess != secret_word:
         print(f"Turn {turns}: Guessing {current_node.guess}")
 
-        # Get the pattern the "real" game gives us
+        # 1. Compare the current guess against the secret word to get the 0/1/2 pattern
         pattern = tuple(get_pattern(current_node.guess, secret_word))
 
-        # Move to the child node corresponding to that pattern
+        # 2. Look at the current node's children to see where that specific pattern leads
         if pattern in current_node.children:
+            # Move down the tree to the next optimal guess
             current_node = current_node.children[pattern]
             turns += 1
         else:
+            # If the pattern isn't in the tree, the word wasn't in the original dictionary
             print("Something went wrong! Pattern not in tree.")
             break
 
+    # Final check: Did we find the word or exhaust the tree?
     if current_node.guess == secret_word:
         print(f"Solved! The word was {current_node.guess} in {turns} turns.")
         return 1, turns
