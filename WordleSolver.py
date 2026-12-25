@@ -1,11 +1,14 @@
+import argparse
 import math
-import subprocess
 import sys
 import os
 import pickle
 import pandas as pd
 import matplotlib.pyplot as plt
 from collections import Counter
+from datetime import date
+
+from sync_answers import ANSWERS_FILE, sync_answers
 
 # File to store the pre-calculated decision tree to save time on future runs
 Tree_File = 'wordle_tree.pkl'
@@ -14,9 +17,10 @@ Tree_File = 'wordle_tree.pkl'
 word_list = pd.read_csv('valid-wordle-words.txt', header=None)
 all_words_start = word_list[0].str.strip().str.lower().tolist()
 
-# Load the subset of words that have historically been Wordle answers
-answer_list = pd.read_csv('past-answers.txt', header=None)
-answer_words = answer_list[0].str.strip().str.lower().tolist()
+
+def load_answer_words():
+    answer_list = pd.read_csv(ANSWERS_FILE, header=None)
+    return answer_list[0].str.split().str[-1].str.lower().tolist()
 
 
 def get_pattern(guess, secret):
@@ -229,9 +233,9 @@ def solve_with_tree(root_node, secret_word):
         return 0, 7
 
 
-def test_module(initial_guess, words, answers):
+def test_module(initial_guess, words, answers, verbose=False):
     """Runs a full simulation against all known answers to test solver efficiency."""
-    print("Building the strategy tree starting with 'salet'...")
+    print(f"Building the strategy tree starting with {initial_guess.upper()}...", flush=True)
     root = Node(initial_guess, words, 0)
 
     # Pre-split the first level to speed up the root construction
@@ -244,19 +248,20 @@ def test_module(initial_guess, words, answers):
     for pattern, words in first_level_buckets.items():
         root.children[pattern] = build_tree(words, depth=1)
 
-    print(f"Testing {len(answers)} words...")
+    total = len(answers)
+    print(f"Testing {total:,} historical answers...", flush=True)
+    show_progress = sys.stdout.isatty() and not verbose
     # Simulate game for every answer in the database
     efficiency = []
-    accuracy = 0
     failed_words = []
 
-    for secret in answers:
+    for index, secret in enumerate(answers, start=1):
         curr = root
         turns = 1
         while turns <= 6:
-            print(curr.guess)
+            if verbose:
+                print(curr.guess)
             if curr.guess == secret:
-                accuracy += 1
                 break
 
             pattern = get_pattern(curr.guess, secret)
@@ -272,109 +277,120 @@ def test_module(initial_guess, words, answers):
             failed_words.append(secret)
 
         efficiency.append(turns)
-        print(f"Answer was {secret} in {turns} turns.")
+        if verbose:
+            result = f"solved on guess {turns}" if turns <= 6 else "unsolved"
+            print(f"{secret.upper()} · {result}")
+        elif show_progress and (index % 100 == 0 or index == total):
+            print(f"\rTested {index:,} / {total:,}", end="", flush=True)
 
-    capped_efficiency = [min(t, 7) for t in efficiency]
+    if show_progress:
+        print()
 
-    # Data Visualization: Plot histogram of turn counts
-    counts = Counter(capped_efficiency)
-    labels = ['1', '2', '3', '4', '5', '6', 'Fail']
+    unsolved = len(failed_words)
+    solved = total - unsolved
+    accuracy = solved / total if total else 0
+    average = sum(efficiency) / total if total else 0
+    summary = f"{solved:,} / {total:,} solved  |  {accuracy:.2%} accuracy  |  {unsolved:,} unsolved"
+    print(f"\n{summary}")
+    print(f"Average guesses: {average:.2f} (unsolved games count as 7)")
+    if verbose and failed_words:
+        print(f"Unsolved words: {', '.join(failed_words)}")
+
+    counts = Counter(efficiency)
+    labels = ['1', '2', '3', '4', '5', '6', 'Unsolved']
     values = [counts.get(i, 0) for i in range(1, 8)]
 
-    print(f"Average Turns: {sum(efficiency) / len(efficiency):.2f}")
-    print(f"Accuracy: {accuracy / len(answers):.4f}")
-
-    plt.figure(figsize=(8, 5))
-    bars = plt.bar(labels, values, color=['#6aaa64'] * 6 + ['#c9b458'])  # Green for wins, Yellow for 7+
-    plt.title("Wordle Solver Performance (Hard Mode)", fontsize=14)
-    plt.xlabel("Number of Turns", fontsize=12)
-    plt.ylabel("Number of Games", fontsize=12)
-
-    for bar in bars:
-        yval = bar.get_height()
-        plt.text(bar.get_x() + bar.get_width() / 2, yval + 1, yval, ha='center', va='bottom')
-
+    figure, axes = plt.subplots(figsize=(8, 5), layout='constrained')
+    figure.suptitle("Wordle Solver Benchmark", fontsize=16, fontweight='bold')
+    axes.set_title(summary, fontsize=11, pad=12)
+    bars = axes.bar(labels, values, color=['#52834d'] * 6 + ['#d1d5db'])
+    bars[-1].set_hatch('///')
+    bars[-1].set_edgecolor('#586272')
+    axes.bar_label(bars, labels=[f"{value:,}" for value in values], padding=4)
+    axes.set(xlabel="Guesses", ylabel="Games", ylim=(0, max(1, max(values) * 1.15)))
+    axes.set_axisbelow(True)
+    axes.grid(axis='y', color='#e4e7eb')
+    axes.spines[['top', 'right']].set_visible(False)
     plt.show()
 
     return failed_words, root
 
 
+def show_live_board(history, color, show_header=False):
+    if color:
+        print("\033[2J\033[H", end="")
+    if color or show_header:
+        print("Wordle Solver · Live game")
+        print("Feedback: 0 gray (.)  ·  1 yellow (Y)  ·  2 green (G)")
+
+    if history:
+        print()
+    tile_colors = ('37;100', '30;103', '30;102')
+    for turn, (guess, pattern) in enumerate(history, start=1):
+        if color:
+            tiles = [f"\033[{tile_colors[value]}m {letter} \033[0m"
+                     for letter, value in zip(guess, pattern)]
+        else:
+            tiles = [f"{letter}[{'.YG'[value]}]" for letter, value in zip(guess, pattern)]
+        print(f"{turn}  {' '.join(tiles)}")
+
+
 def test_with_unknown_words(root_node):
     """Interactive mode to help a human player with a live Wordle game."""
-    answer = None
-
-    def get_guess():
-        pattern = []
-
-        print("Enter the result of your guess (0 for gray, 1 for yellow, 2 for green):")
-        print("Answer should be of the form 00000 for example.")
-
-        inp = input()
-
-        for i in range(5):
-            pattern.append(int(inp[i]))
-        return tuple(pattern)
-
+    color = (sys.stdin.isatty() and sys.stdout.isatty()
+             and os.environ.get('TERM') != 'dumb' and 'NO_COLOR' not in os.environ
+             and (os.name != 'nt' or 'WT_SESSION' in os.environ))
+    history = []
     curr = root_node
-    turns = 1
-    while turns <= 6:  # Explicitly check turn count
-        print(f"Make this guess: {curr.guess}")
+    for turn in range(1, 7):
+        show_live_board(history, color, show_header=(turn == 1))
+        guess = curr.guess.upper()
+        print(f"\nTurn {turn} of 6  ·  {guess}")
 
-        pattern = get_guess()
+        while True:
+            try:
+                feedback = input("Feedback > ").strip()
+            except EOFError:
+                print("\nLive game ended.")
+                return None
+            if len(feedback) == 5 and all(tile in '012' for tile in feedback):
+                break
+            print("Enter five digits using 0, 1, or 2 (for example, 20100).")
 
-        if pattern == (2, 2, 2, 2, 2):
-            print("Game Over!")
-            answer = curr.guess
-            print(answer)
-            break
+        pattern = tuple(int(tile) for tile in feedback)
+        history.append((guess, pattern))
+        if feedback == '22222':
+            show_live_board(history, color)
+            unit = "guess" if turn == 1 else "guesses"
+            print(f"\nSolved {guess} in {turn} {unit}.")
+            return curr.guess
+        if turn == 6 or pattern not in curr.children:
+            show_live_board(history, color)
+            if turn == 6:
+                print("\nUnsolved after 6 guesses.")
+            else:
+                print("\nThe strategy tree has no next guess for that feedback.")
+            return None
 
-        if pattern in curr.children:
-            curr = curr.children[pattern]
-            turns += 1
-        else:
-            print("Something went wrong! Pattern not in tree.")
-            break
-
-    return answer
-
-
-def update_word_list(target_word, file_path):
-    """If a new word is found, adds it to the answer database and pushes to Git."""
-    # (Implementation details for file handling and subprocess Git commands)
-    try:
-        with open(file_path, 'r') as file:
-            words = {line.strip().lower() for line in file}
-    except FileNotFoundError:
-        words = set()
-
-    if target_word.lower() not in words:
-        with open(file_path, 'a') as file:
-            file.write('\n' + target_word.upper())
-        print(f'{target_word.lower()} has been added to {file_path}')
-
-        try:
-            subprocess.run(["git", "add", file_path], check=True)
-
-            commit_message = f"Auto-Update: Added {target_word.upper()} to {file_path}"
-            subprocess.run(["git", "commit", "-m", commit_message], check=True)
-
-            subprocess.run(["git", "push", "origin", "main"], check=True)
-
-            print("Changes committed and pushed to GitHub successfully.")
-
-        except subprocess.CalledProcessError as e:
-            print(f"Git error: {e}")
-
-    else:
-        print(f'{target_word.lower()} was already in {file_path}')
+        curr = curr.children[pattern]
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description="Play Wordle or benchmark the solver.")
+    parser.add_argument("--verbose", action="store_true", help="show every guess in benchmark runs")
+    args = parser.parse_args()
+
+    try:
+        sync_answers(ANSWERS_FILE, date.today())
+    except (OSError, ValueError) as error:
+        print(f"Could not sync answer history. Using the saved file. {error}", file=sys.stderr)
+    answer_words = load_answer_words()
+
     # Entry point: Load the tree or build it, then provide a menu.
     root = load_tree()
 
     if root is None:
-        failed_words, root = test_module("salet", all_words_start, answer_words)
+        _, root = test_module("salet", all_words_start, answer_words, verbose=args.verbose)
         save_tree(root)
 
     print("\n--- Wordle Solver ---")
@@ -385,15 +401,10 @@ if __name__ == '__main__':
     choice = input("Select an option: ")
 
     if choice == '1':
-        answer = test_with_unknown_words(root)
-        if answer:
-            update_word_list(answer, 'past-answers.txt')
+        test_with_unknown_words(root)
     elif choice == '2':
-        # If you want to re-run the benchmark visualization
-        failed_words, root = test_module("salet", all_words_start, answer_words)
-
-        print(len(failed_words))
-        for word in failed_words:
-            print(word)
+        test_module("salet", all_words_start, answer_words, verbose=args.verbose)
     else:
         sys.exit()
+else:
+    answer_words = load_answer_words()
