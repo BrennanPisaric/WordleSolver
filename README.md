@@ -29,8 +29,8 @@ The script loads `wordle_tree.pkl` at startup. If the file is missing, it builds
 
 ## Menu options
 
-1. **Play Live Game.** Enter each suggested word in Wordle, then type the five tile values from left to right using `0` for gray, `1` for yellow, and `2` for green. For example, `20100` means green, gray, yellow, gray, gray. Enter `22222` when the guess solves the game. The board shows previous guesses and their feedback. Set the `NO_COLOR` environment variable to use plain-text tiles.
-2. **Run Full Test/Benchmark.** Rebuild the tree in memory and simulate up to six guesses for each historical answer. The script reports the number solved, accuracy, and average guesses, counting unsolved games as seven guesses for the average. It also shows a chart of guess counts. Start the script with `--verbose` to see each guess and the list of unsolved words.
+1. **Play Live Game.** Enter each suggested word in Wordle, then type the five tile values from left to right using `0` for gray, `1` for yellow, and `2` for green. For example, `20100` means green, gray, yellow, gray, gray. Enter `22222` when the guess solves the game. The board shows previous guesses and their feedback. Set the `NO_COLOR` environment variable to use plain-text tiles. The main menu reappears when the game ends.
+2. **Run Full Test/Benchmark.** Rebuild the tree in memory and simulate up to six guesses for each historical answer. The script reports the number solved, accuracy, and average guesses, counting unsolved games as seven guesses for the average. It also shows a chart of guess counts. Close the chart and press Enter to return to the main menu. Start the script with `--verbose` to see each guess and the list of unsolved words.
 3. **Exit.** Close the program.
 
 ## Update the answer history

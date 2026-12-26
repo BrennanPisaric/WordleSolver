@@ -12,6 +12,7 @@ from sync_answers import ANSWERS_FILE, sync_answers
 
 # File to store the pre-calculated decision tree to save time on future runs
 Tree_File = 'wordle_tree.pkl'
+TILE_COLORS = ('37;100', '30;103', '30;102')
 
 # Load the dictionary of all valid 5-letter words
 word_list = pd.read_csv('valid-wordle-words.txt', header=None)
@@ -325,21 +326,60 @@ def show_live_board(history, color, show_header=False):
 
     if history:
         print()
-    tile_colors = ('37;100', '30;103', '30;102')
     for turn, (guess, pattern) in enumerate(history, start=1):
         if color:
-            tiles = [f"\033[{tile_colors[value]}m {letter} \033[0m"
-                     for letter, value in zip(guess, pattern)]
+            tiles = [f"\033[{TILE_COLORS[value]}m{{}}\033[0m" for value in pattern]
+            blank_row = ' '.join(tile.format('     ') for tile in tiles)
+            letter_row = ' '.join(tile.format(f'  {letter}  ') for tile, letter in zip(tiles, guess))
+            indent = ' ' * (len(str(turn)) + 2)
+            print(f"{indent}{blank_row}")
+            print(f"{turn}  {letter_row}")
+            print(f"{indent}{blank_row}")
+            print()
         else:
             tiles = [f"{letter}[{'.YG'[value]}]" for letter, value in zip(guess, pattern)]
-        print(f"{turn}  {' '.join(tiles)}")
+            print(f"{turn}  {' '.join(tiles)}")
+
+
+def terminal_supports_color():
+    if (not sys.stdin.isatty() or not sys.stdout.isatty()
+            or os.environ.get('TERM') == 'dumb' or 'NO_COLOR' in os.environ):
+        return False
+    if os.name != 'nt':
+        return True
+
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    console = ctypes.windll.kernel32
+    handle = wintypes.HANDLE(msvcrt.get_osfhandle(sys.stdout.fileno()))
+    mode = wintypes.DWORD()
+    if not console.GetConsoleMode(handle, ctypes.byref(mode)):
+        return False
+
+    enable_processed_output = 0x0001
+    enable_virtual_terminal_processing = 0x0004
+    flags = enable_processed_output | enable_virtual_terminal_processing
+    return bool(console.SetConsoleMode(handle, wintypes.DWORD(mode.value | flags)))
+
+
+def show_menu_logo():
+    color = terminal_supports_color()
+    green = f"\033[{TILE_COLORS[2]}m" if color else ''
+    reset = "\033[0m" if color else ''
+    tile_border = '+' + '---+' * 6
+    border = f'{tile_border}   {tile_border}'
+    title = '   '.join(
+        '|' + ''.join(f'{green} {letter} {reset}|' for letter in word)
+        for word in ('WORDLE', 'SOLVER')
+    )
+    print(f"\n{border}\n{title}\n{border}\n")
 
 
 def test_with_unknown_words(root_node):
     """Interactive mode to help a human player with a live Wordle game."""
-    color = (sys.stdin.isatty() and sys.stdout.isatty()
-             and os.environ.get('TERM') != 'dumb' and 'NO_COLOR' not in os.environ
-             and (os.name != 'nt' or 'WT_SESSION' in os.environ))
+    color = terminal_supports_color()
     history = []
     curr = root_node
     for turn in range(1, 7):
@@ -393,18 +433,24 @@ if __name__ == '__main__':
         _, root = test_module("salet", all_words_start, answer_words, verbose=args.verbose)
         save_tree(root)
 
-    print("\n--- Wordle Solver ---")
-    print("1. Play Live Game")
-    print("2. Run Full Test/Benchmark")
-    print("3. Exit")
+    while True:
+        show_menu_logo()
+        print("1. Play Live Game")
+        print("2. Run Full Test/Benchmark")
+        print("3. Exit")
 
-    choice = input("Select an option: ")
-
-    if choice == '1':
-        test_with_unknown_words(root)
-    elif choice == '2':
-        test_module("salet", all_words_start, answer_words, verbose=args.verbose)
-    else:
-        sys.exit()
+        try:
+            choice = input("Select an option: ").strip()
+            if choice == '1':
+                test_with_unknown_words(root)
+            elif choice == '2':
+                test_module("salet", all_words_start, answer_words, verbose=args.verbose)
+                input("\nPress Enter to return to the main menu.")
+            elif choice == '3':
+                break
+            else:
+                print("Enter 1, 2, or 3.")
+        except EOFError:
+            break
 else:
     answer_words = load_answer_words()
